@@ -3,17 +3,25 @@ require('dotenv').config({
   path: path.resolve(__dirname, '.env'),
 });
 console.log('[DB] DATABASE_URL loaded:', process.env.DATABASE_URL ? 'YES' : 'NO - CHECK .env PATH');
-const { Pool, neonConfig } = require('@neondatabase/serverless');
-const ws = require('ws');
-neonConfig.webSocketConstructor = ws;
+const { Pool } = require('pg');
 
-const pool = new Pool({ connectionString: process.env.DATABASE_URL });
+function normalizeDatabaseUrl(databaseUrl) {
+  if (!databaseUrl) return databaseUrl;
+  const parsed = new URL(databaseUrl);
+  const sslMode = parsed.searchParams.get('sslmode');
+  if (sslMode === 'require' && !parsed.searchParams.has('uselibpqcompat')) {
+    parsed.searchParams.set('uselibpqcompat', 'true');
+  }
+  return parsed.toString();
+}
+
+const pool = new Pool({ connectionString: normalizeDatabaseUrl(process.env.DATABASE_URL) });
 
 pool.on('error', (err) => {
   console.error('[DB] Unexpected pool error:', err.message);
 });
 
-// Neon autosuspends after inactivity — retry until the compute wakes up.
+// The sandbox database may take a moment to accept connections after startup.
 async function waitForDb(maxAttempts = 10, delayMs = 3000) {
   for (let attempt = 1; attempt <= maxAttempts; attempt++) {
     try {
