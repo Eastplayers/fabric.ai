@@ -1,0 +1,18 @@
+version: 1
+setup:
+  install:
+    command: npm ci --prefix backend && npm ci --prefix frontend
+    cwd: .
+processes:
+  - name: api-server
+    command: JWT_SECRET=cloudops-sandbox-dev-secret PORT=3001 npm start --prefix backend
+    cwd: .
+    port: 3001
+    public: false
+  - name: frontend
+    command: npm run dev --prefix frontend -- --host 0.0.0.0 --port 5173
+    cwd: .
+    port: 5173
+    public: true
+    preview: true
+    primary: true
